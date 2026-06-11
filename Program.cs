@@ -16,26 +16,53 @@ class Program
             return;
         }
 
-        string aupFilePath = args[0];
-        if (!File.Exists(aupFilePath))
-        {
-            Console.Error.WriteLine($"ファイルが見つかりません: {aupFilePath}");
-            return;
-        }
+        string inputPath = args[0];
 
-        string outputDir;
-        if (args.Length >= 2)
+        string? outputDir = args.Length >= 2 ? args[1] : null;
+
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        List<string> aupFiles = new();
+
+        if (Directory.Exists(inputPath))
         {
-            outputDir = args[1];
+            var files = Directory.GetFiles(inputPath, "*.aup");
+            if (files.Length == 0)
+            {
+                Console.Error.WriteLine($"ディレクトリ内に .aup ファイルが見つかりません: {inputPath}");
+                return;
+            }
+            aupFiles.AddRange(files);
+            if (string.IsNullOrEmpty(outputDir)) outputDir = inputPath;
+        }
+        else if (File.Exists(inputPath))
+        {
+            aupFiles.Add(inputPath);
+            if (string.IsNullOrEmpty(outputDir)) outputDir = Path.GetDirectoryName(Path.GetFullPath(inputPath));
         }
         else
         {
-            outputDir = Path.GetDirectoryName(Path.GetFullPath(aupFilePath))!;
+            Console.Error.WriteLine($"ファイルまたはディレクトリが見つかりません: {inputPath}");
+            return;
         }
 
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        Directory.CreateDirectory(outputDir);
+        Directory.CreateDirectory(outputDir!);
 
+        foreach (var aupFilePath in aupFiles)
+        {
+            try
+            {
+                ProcessAup(aupFilePath, outputDir!);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"処理中にエラーが発生しました: {Path.GetFileName(aupFilePath)} - {ex.Message}");
+            }
+        }
+    }
+
+    private static void ProcessAup(string aupFilePath, string outputDir)
+    {
         var aup = new AviUtlProject();
         using (var reader = new BinaryReader(File.OpenRead(aupFilePath)))
         {
